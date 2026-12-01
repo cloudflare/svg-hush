@@ -32,3 +32,26 @@ fn ns() {
     f.filter(&mut out.as_slice(), &mut out2).unwrap();
     assert_eq!(&out, &out2);
 }
+
+#[test]
+fn indentation_can_be_disabled() {
+    let depth = 2_000;
+    let svg = format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg">{}<rect width="1" height="1"/>{}</svg>"#,
+        "<g>".repeat(depth),
+        "</g>".repeat(depth)
+    );
+
+    let mut indented = Vec::new();
+    Filter::new().filter(svg.as_bytes(), &mut indented).unwrap();
+
+    let mut compact = Filter::new();
+    compact.set_indentation(false);
+    let mut flat = Vec::new();
+    compact.filter(svg.as_bytes(), &mut flat).unwrap();
+
+    // Without indentation the output stays close to the input size, while the
+    // indented output grows with the square of the nesting depth.
+    assert!(flat.len() < 2 * svg.len(), "flat {} vs input {}", flat.len(), svg.len());
+    assert!(indented.len() > 20 * flat.len(), "indented {} vs flat {}", indented.len(), flat.len());
+}

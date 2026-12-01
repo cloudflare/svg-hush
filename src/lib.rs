@@ -185,6 +185,8 @@ pub struct Filter {
     image_filter: Option<Box<dyn for<'a> Fn(&'a DataUrl<'a>) -> DataUrlFilterResult>>,
     /// HTTP header
     content_type: Option<String>,
+    /// Pretty-print the output with indentation. See [`Filter::set_indentation`].
+    indent: bool,
 }
 
 impl Filter {
@@ -196,12 +198,32 @@ impl Filter {
             strip_prefixes: true,
             image_filter: None,
             content_type: None,
+            indent: true,
         }
     }
 
     /// If parsing SVG from HTTP, provide the value of the HTTP header to read encoding from.
     pub fn set_content_type_header(&mut self, header: impl Into<String>) {
         self.content_type = Some(header.into());
+    }
+
+    /// Control whether the filtered output is pretty-printed with indentation
+    /// (the default) or written without it.
+    ///
+    /// Indentation adds whitespace proportional to each element's nesting
+    /// depth, so for a document nested `d` levels deep the added whitespace
+    /// grows with the sum of all element depths — roughly `d^2 / 2`. For deeply
+    /// nested or highly repetitive documents this makes the output many times
+    /// larger than the input. Callers that do not need human-readable output,
+    /// or that accept untrusted SVGs, can disable it to keep the output size
+    /// linear in the input:
+    ///
+    /// ```
+    /// let mut filter = svg_hush::Filter::new();
+    /// filter.set_indentation(false);
+    /// ```
+    pub fn set_indentation(&mut self, indent: bool) {
+        self.indent = indent;
     }
 
     fn is_allowed_element(&self, name: Name) -> ElementAction {
@@ -237,7 +259,7 @@ impl Filter {
             .cdata_to_characters(true)
             .keep_element_names_stack(false)
             .autopad_comments(false)
-            .perform_indent(true)
+            .perform_indent(self.indent)
             .pad_self_closing(false)
             .create_writer(destination);
 
